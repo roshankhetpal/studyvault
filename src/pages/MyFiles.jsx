@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Files, GalleryHorizontal, Loader2, Search, Trash2, CheckSquare, Square } from 'lucide-react';
+import { Download, Files, GalleryHorizontal, Loader2, Search, Trash2, CheckSquare, Square, Upload } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import FileCard from '@/components/FileCard';
 import Alert from '@/components/Alert';
 import GallerySlideshow from '@/components/GallerySlideshow';
 import BulkShareModal from '@/components/BulkShareModal';
-import { getAllFiles, deleteFile } from '@/services/fileService';
+import { getAllFiles, deleteFile, uploadFile } from '@/services/fileService';
+import { validateFile } from '@/lib/constants';
 import { supabase } from '@/lib/supabaseClient';
 
 export default function MyFiles() {
@@ -146,15 +147,45 @@ export default function MyFiles() {
               Everything you've uploaded, all in one list.
             </p>
           </div>
-          {!loading && hasPreviewable && (
-            <button
-              onClick={() => setSlideStart(0)}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 transition-colors"
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Hidden file input */}
+            <input
+              id="myfiles-upload"
+              type="file"
+              multiple
+              className="hidden"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.txt"
+              onChange={async (e) => {
+                const fileList = Array.from(e.target.files || []);
+                if (!fileList.length) return;
+                for (const file of fileList) {
+                  const err = validateFile(file);
+                  if (err) continue;
+                  try {
+                    const record = await uploadFile(file, null, () => {});
+                    setFiles((f) => [record, ...f]);
+                  } catch {}
+                }
+                e.target.value = '';
+              }}
+            />
+            <label
+              htmlFor="myfiles-upload"
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
             >
-              <GalleryHorizontal className="h-4 w-4" />
-              Slideshow
-            </button>
-          )}
+              <Upload className="h-4 w-4" />
+              Upload
+            </label>
+            {!loading && hasPreviewable && (
+              <button
+                onClick={() => setSlideStart(0)}
+                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 transition-colors"
+              >
+                <GalleryHorizontal className="h-4 w-4" />
+                Slideshow
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Search */}
@@ -168,6 +199,9 @@ export default function MyFiles() {
             className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
           />
         </div>
+
+        {/* Upload */}
+        
 
         {error && <Alert onClose={() => setError(null)}>{error}</Alert>}
 
