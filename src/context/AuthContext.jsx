@@ -41,8 +41,10 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    await supabase.auth.signOut();
+    // Force clear session state immediately so ProtectedRoute redirects
+    setSession(null);
+    setUser(null);
   }
 
   return (

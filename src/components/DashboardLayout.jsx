@@ -23,10 +23,10 @@ export default function DashboardLayout({ children, onOpenFolder, onCreateFolder
   async function handleLogout() {
     try {
       await logout();
-      navigate('/login');
     } catch {
-      navigate('/login');
+      // ignore errors — session will be cleared either way
     }
+    navigate('/login', { replace: true });
   }
 
   const navItems = [
