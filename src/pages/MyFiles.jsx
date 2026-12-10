@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GalleryHorizontal, Loader2, Search } from 'lucide-react';
+import { GalleryHorizontal, Loader2, Search, Trash2, CheckSquare, Square } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import FileCard from '@/components/FileCard';
 import Alert from '@/components/Alert';
 import GallerySlideshow from '@/components/GallerySlideshow';
-import { getAllFiles } from '@/services/fileService';
+import { getAllFiles, deleteFile } from '@/services/fileService';
 
 export default function MyFiles() {
-  const [files, setFiles] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [search, setSearch] = useState('');
+  const [files, setFiles]         = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState(null);
+  const [search, setSearch]       = useState('');
   const [slideStart, setSlideStart] = useState(null);
+
+  // Bulk selection
+  const [selected, setSelected]   = useState(new Set()); // Set of file ids
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     getAllFiles()
@@ -30,9 +34,65 @@ export default function MyFiles() {
     f.mime_type?.startsWith('image/') || f.mime_type === 'application/pdf' || f.mime_type === 'text/plain'
   );
 
+  // Clear selection when search changes
+  function handleSearch(val) {
+    setSearch(val);
+    setSelected(new Set());
+  }
+
+  function toggleSelect(id) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  const allSelected = results.length > 0 && results.every((f) => selected.has(f.id));
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(results.map((f) => f.id)));
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (selected.size === 0) return;
+    if (!window.confirm(`Delete ${selected.size} file${selected.size > 1 ? 's' : ''}? This cannot be undone.`)) return;
+
+    setBulkDeleting(true);
+    setError(null);
+    const toDelete = results.filter((f) => selected.has(f.id));
+    const errors = [];
+
+    await Promise.all(
+      toDelete.map(async (file) => {
+        try {
+          await deleteFile(file);
+        } catch (err) {
+          errors.push(file.file_name);
+        }
+      })
+    );
+
+    // Remove successfully deleted files
+    const failedNames = new Set(errors);
+    const failedIds   = new Set(toDelete.filter((f) => failedNames.has(f.file_name)).map((f) => f.id));
+    setFiles((prev) => prev.filter((f) => !selected.has(f.id) || failedIds.has(f.id)));
+    setSelected(new Set(failedIds));
+
+    if (errors.length > 0) {
+      setError(`Could not delete: ${errors.join(', ')}. The rest were removed.`);
+    }
+    setBulkDeleting(false);
+  }
+
   return (
     <DashboardLayout>
       <div className="mx-auto max-w-4xl space-y-6">
+        {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-bold text-slate-900">My Files</h1>
@@ -51,12 +111,13 @@ export default function MyFiles() {
           )}
         </div>
 
+        {/* Search */}
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => handleSearch(e.target.value)}
             placeholder="Search files by name..."
             className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
           />
@@ -64,6 +125,36 @@ export default function MyFiles() {
 
         {error && <Alert onClose={() => setError(null)}>{error}</Alert>}
 
+        {/* Bulk action bar */}
+        {!loading && results.length > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2.5">
+            <button
+              onClick={toggleSelectAll}
+              className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
+            >
+              {allSelected
+                ? <CheckSquare className="h-4 w-4 text-blue-600" />
+                : <Square className="h-4 w-4" />
+              }
+              {allSelected ? 'Deselect all' : `Select all (${results.length})`}
+            </button>
+
+            {selected.size > 0 && (
+              <button
+                onClick={handleBulkDelete}
+                disabled={bulkDeleting}
+                className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60 transition-colors"
+              >
+                {bulkDeleting
+                  ? <><Loader2 className="h-4 w-4 animate-spin" /> Deleting...</>
+                  : <><Trash2 className="h-4 w-4" /> Delete {selected.size} file{selected.size > 1 ? 's' : ''}</>
+                }
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* File list */}
         {loading ? (
           <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading your files...
@@ -80,7 +171,12 @@ export default function MyFiles() {
               <FileCard
                 key={file.id}
                 file={file}
-                onDeleted={(id) => setFiles((f) => f.filter((file) => file.id !== id))}
+                selected={selected.has(file.id)}
+                onSelect={() => toggleSelect(file.id)}
+                onDeleted={(id) => {
+                  setFiles((f) => f.filter((f) => f.id !== id));
+                  setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
+                }}
                 onSlideshow={() => setSlideStart(i)}
               />
             ))}

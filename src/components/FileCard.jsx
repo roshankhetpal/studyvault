@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Eye, FileImage, FileText, File, FolderOpen, Link2, Loader2, Presentation, Trash2 } from 'lucide-react';
+import { CheckSquare, Download, Eye, FileImage, FileText, File, FolderOpen, Link2, Loader2, Presentation, Square, Trash2 } from 'lucide-react';
 import { downloadFile, deleteFile } from '@/services/fileService';
 import { formatFileSize, formatDate } from '@/lib/constants';
 import { useAuth } from '@/context/AuthContext';
@@ -37,7 +37,7 @@ function typeLabelFor(mime) {
 }
 
 // One file row: icon, name, meta, download and delete actions.
-export default function FileCard({ file, onDeleted, onSlideshow }) {
+export default function FileCard({ file, onDeleted, onSlideshow, selected = false, onSelect }) {
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
@@ -74,7 +74,24 @@ export default function FileCard({ file, onDeleted, onSlideshow }) {
   }
 
   return (
-    <div className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-blue-300 hover:bg-blue-50/40">
+    <div className={`group flex items-center gap-3 rounded-lg border bg-white px-4 py-3 transition-colors ${
+      selected
+        ? 'border-blue-400 bg-blue-50/60'
+        : 'border-slate-200 hover:border-blue-300 hover:bg-blue-50/40'
+    }`}>
+      {/* Checkbox */}
+      {onSelect && (
+        <button
+          onClick={onSelect}
+          className="shrink-0 text-slate-400 hover:text-blue-600 transition-colors"
+          title={selected ? 'Deselect' : 'Select'}
+        >
+          {selected
+            ? <CheckSquare className="h-4 w-4 text-blue-600" />
+            : <Square className="h-4 w-4" />
+          }
+        </button>
+      )}
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${colorFor(file.mime_type)}`}>
         <Icon className="h-5 w-5" />
       </div>
