@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FolderOpen, Link2, Loader2, Plus, Trash2 } from 'lucide-react';
+import { FolderOpen, Link2, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import Alert from '@/components/Alert';
 import CreateFolderModal from '@/components/CreateFolderModal';
 import FolderShareModal from '@/components/FolderShareModal';
-import { createFolder, deleteFolder, getFolders } from '@/services/fileService';
+import RenameModal from '@/components/RenameModal';
+import { createFolder, deleteFolder, getFolders, renameFolder } from '@/services/fileService';
 import { formatDate } from '@/lib/constants';
 
 export default function Folders() {
   const [folders, setFolders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showModal, setShowModal] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [sharingFolder, setSharingFolder] = useState(null); // folder object to share
+  const [showModal, setShowModal]       = useState(false);
+  const [deletingId, setDeletingId]     = useState(null);
+  const [sharingFolder, setSharingFolder] = useState(null);
+  const [renamingFolder, setRenamingFolder] = useState(null);
 
   const load = useCallback(() => {
     getFolders()
@@ -118,6 +120,13 @@ export default function Folders() {
                   <Link2 className="h-4 w-4" />
                 </button>
                 <button
+                  onClick={() => setRenamingFolder(folder)}
+                  title="Rename folder"
+                  className="shrink-0 rounded-lg p-2 text-slate-400 transition-colors hover:bg-blue-100 hover:text-blue-600"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
                   onClick={() => handleDelete(folder)}
                   disabled={deletingId === folder.id}
                   title="Delete folder"
@@ -137,6 +146,19 @@ export default function Folders() {
         <CreateFolderModal open={showModal} onClose={() => setShowModal(false)} onCreate={handleCreate} />
         {sharingFolder && (
           <FolderShareModal folder={sharingFolder} onClose={() => setSharingFolder(null)} />
+        )}
+        {renamingFolder && (
+          <RenameModal
+            title="Rename Folder"
+            currentName={renamingFolder.name}
+            onRename={async (newName) => {
+              await renameFolder(renamingFolder.id, newName);
+              setFolders((f) =>
+                f.map((folder) => folder.id === renamingFolder.id ? { ...folder, name: newName } : folder)
+              );
+            }}
+            onClose={() => setRenamingFolder(null)}
+          />
         )}
       </div>
     </DashboardLayout>

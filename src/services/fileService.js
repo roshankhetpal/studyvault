@@ -348,3 +348,23 @@ export async function getSharedFolderByToken(token) {
     files: linkRow.file_signed_urls || [],
   };
 }
+
+// ---------- Rename ----------
+
+/** Renames a file (updates the display name in user_files). */
+export async function renameFile(fileId, newName) {
+  const { error } = await supabase
+    .from('user_files')
+    .update({ file_name: newName.trim() })
+    .eq('id', fileId);
+  if (error) throw new Error(`Could not rename file: ${error.message}`);
+}
+
+/** Renames a folder. */
+export async function renameFolder(folderId, newName) {
+  const { error } = await supabase
+    .from('folders')
+    .update({ name: newName.trim() })
+    .eq('id', folderId);
+  if (error) throw new Error(`Could not rename folder: ${error.message}`);
+}

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { CheckSquare, Download, Eye, FileImage, FileText, File, FolderOpen, Link2, Loader2, Presentation, Square, Trash2 } from 'lucide-react';
-import { downloadFile, deleteFile } from '@/services/fileService';
+import { CheckSquare, Download, Eye, FileImage, FileText, File, FolderOpen, Link2, Loader2, Pencil, Presentation, Square, Trash2 } from 'lucide-react';
+import { downloadFile, deleteFile, renameFile } from '@/services/fileService';
 import { formatFileSize, formatDate } from '@/lib/constants';
 import { useAuth } from '@/context/AuthContext';
 import ShareModal from '@/components/ShareModal';
 import PreviewModal from '@/components/PreviewModal';
+import RenameModal from '@/components/RenameModal';
 
 function iconFor(mime) {
   if (mime === 'application/pdf') return FileText;
@@ -39,10 +40,12 @@ function typeLabelFor(mime) {
 // One file row: icon, name, meta, download and delete actions.
 export default function FileCard({ file, onDeleted, onSlideshow, selected = false, onSelect }) {
   const [downloading, setDownloading] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState(null);
-  const [showShare, setShowShare] = useState(false);
+  const [deleting, setDeleting]       = useState(false);
+  const [error, setError]             = useState(null);
+  const [showShare, setShowShare]     = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [showRename, setShowRename]   = useState(false);
+  const [displayName, setDisplayName] = useState(file.file_name);
   const { user } = useAuth();
 
   const Icon = iconFor(file.mime_type);
@@ -97,8 +100,8 @@ export default function FileCard({ file, onDeleted, onSlideshow, selected = fals
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-slate-800" title={file.file_name}>
-          {file.file_name}
+        <p className="truncate text-sm font-medium text-slate-800" title={displayName}>
+          {displayName}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
           <span>{typeLabel}</span>
@@ -122,6 +125,14 @@ export default function FileCard({ file, onDeleted, onSlideshow, selected = fals
           className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-purple-100 hover:text-purple-700 disabled:opacity-50"
         >
           <Eye className="h-4 w-4" />
+        </button>
+        <button
+          onClick={() => setShowRename(true)}
+          disabled={downloading || deleting || user?.id !== file.user_id}
+          title="Rename"
+          className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:opacity-50"
+        >
+          <Pencil className="h-4 w-4" />
         </button>
         <button
           onClick={() => setShowShare(true)}
@@ -151,8 +162,19 @@ export default function FileCard({ file, onDeleted, onSlideshow, selected = fals
 
       {error && <p className="w-full text-xs text-red-600">{error}</p>}
 
-      {showShare && <ShareModal file={file} onClose={() => setShowShare(false)} />}
-      {showPreview && <PreviewModal file={file} onClose={() => setShowPreview(false)} />}
+      {showShare   && <ShareModal   file={{ ...file, file_name: displayName }} onClose={() => setShowShare(false)} />}
+      {showPreview && <PreviewModal file={{ ...file, file_name: displayName }} onClose={() => setShowPreview(false)} />}
+      {showRename  && (
+        <RenameModal
+          title="Rename File"
+          currentName={displayName}
+          onRename={async (newName) => {
+            await renameFile(file.id, newName);
+            setDisplayName(newName);
+          }}
+          onClose={() => setShowRename(false)}
+        />
+      )}
     </div>
   );
 }
