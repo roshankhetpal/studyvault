@@ -10,6 +10,7 @@ import Folders from '@/pages/Folders';
 import FolderView from '@/pages/FolderView';
 import SharedFile from '@/pages/SharedFile';
 import SharedFolder from '@/pages/SharedFolder';
+import SharedCollection from '@/pages/SharedCollection';
 
 export default function App() {
   return (
@@ -53,8 +54,9 @@ export default function App() {
             }
           />
           {/* Public share pages — no login required */}
-          <Route path="/share/:token" element={<SharedFile />} />
+          <Route path="/share/collection/:token" element={<SharedCollection />} />
           <Route path="/share/folder/:token" element={<SharedFolder />} />
+          <Route path="/share/:token" element={<SharedFile />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GalleryHorizontal, Loader2, Search, Trash2, CheckSquare, Square } from 'lucide-react';
+import { Download, Files, GalleryHorizontal, Loader2, Search, Trash2, CheckSquare, Square } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import FileCard from '@/components/FileCard';
 import Alert from '@/components/Alert';
 import GallerySlideshow from '@/components/GallerySlideshow';
+import BulkShareModal from '@/components/BulkShareModal';
 import { getAllFiles, deleteFile } from '@/services/fileService';
+import { supabase } from '@/lib/supabaseClient';
 
 export default function MyFiles() {
   const [files, setFiles]         = useState([]);
@@ -14,8 +16,10 @@ export default function MyFiles() {
   const [slideStart, setSlideStart] = useState(null);
 
   // Bulk selection
-  const [selected, setSelected]   = useState(new Set()); // Set of file ids
+  const [selected, setSelected]         = useState(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkDownloading, setBulkDownloading] = useState(false);
+  const [showBulkShare, setShowBulkShare]     = useState(false);
 
   useEffect(() => {
     getAllFiles()
@@ -89,6 +93,48 @@ export default function MyFiles() {
     setBulkDeleting(false);
   }
 
+  // Bulk download — fetches all selected files and zips them
+  async function handleBulkDownload() {
+    if (selected.size === 0) return;
+    setBulkDownloading(true);
+    setError(null);
+    const toDownload = results.filter((f) => selected.has(f.id));
+
+    try {
+      const JSZip = (await import('jszip')).default;
+      const zip   = new JSZip();
+
+      await Promise.all(toDownload.map(async (file) => {
+        try {
+          const { data, error } = await supabase.storage
+            .from('student-files')
+            .createSignedUrl(file.storage_path, 60);
+          if (error || !data) return;
+          const response = await fetch(data.signedUrl);
+          if (!response.ok) return;
+          const blob = await response.blob();
+          zip.file(file.file_name, blob);
+        } catch {
+          // skip failed files
+        }
+      }));
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url     = URL.createObjectURL(content);
+      const link    = document.createElement('a');
+      link.href     = url;
+      link.download = `StudyVault_${toDownload.length}_files.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError('Could not create ZIP file. Please try again.');
+    } finally {
+      setBulkDownloading(false);
+    }
+  }
+
   return (
     <DashboardLayout>
       <div className="mx-auto max-w-4xl space-y-6">
@@ -140,16 +186,40 @@ export default function MyFiles() {
             </button>
 
             {selected.size > 0 && (
-              <button
-                onClick={handleBulkDelete}
-                disabled={bulkDeleting}
-                className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60 transition-colors"
-              >
-                {bulkDeleting
-                  ? <><Loader2 className="h-4 w-4 animate-spin" /> Deleting...</>
-                  : <><Trash2 className="h-4 w-4" /> Delete {selected.size} file{selected.size > 1 ? 's' : ''}</>
-                }
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Bulk Download */}
+                <button
+                  onClick={handleBulkDownload}
+                  disabled={bulkDownloading || bulkDeleting}
+                  className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 disabled:opacity-60 transition-colors"
+                >
+                  {bulkDownloading
+                    ? <><Loader2 className="h-4 w-4 animate-spin" /> Downloading...</>
+                    : <><Download className="h-4 w-4" /> Download {selected.size}</>
+                  }
+                </button>
+
+                {/* Bulk Share */}
+                <button
+                  onClick={() => setShowBulkShare(true)}
+                  disabled={bulkDeleting || bulkDownloading}
+                  className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-green-50 hover:border-green-300 hover:text-green-700 disabled:opacity-60 transition-colors"
+                >
+                  <Files className="h-4 w-4" /> Share {selected.size}
+                </button>
+
+                {/* Bulk Delete */}
+                <button
+                  onClick={handleBulkDelete}
+                  disabled={bulkDeleting || bulkDownloading}
+                  className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60 transition-colors"
+                >
+                  {bulkDeleting
+                    ? <><Loader2 className="h-4 w-4 animate-spin" /> Deleting...</>
+                    : <><Trash2 className="h-4 w-4" /> Delete {selected.size}</>
+                  }
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -185,6 +255,13 @@ export default function MyFiles() {
 
         {slideStart !== null && (
           <GallerySlideshow files={results} startIndex={slideStart} onClose={() => setSlideStart(null)} />
+        )}
+
+        {showBulkShare && (
+          <BulkShareModal
+            files={results.filter((f) => selected.has(f.id))}
+            onClose={() => setShowBulkShare(false)}
+          />
         )}
       </div>
     </DashboardLayout>

@@ -368,3 +368,49 @@ export async function renameFolder(folderId, newName) {
     .eq('id', folderId);
   if (error) throw new Error(`Could not rename folder: ${error.message}`);
 }
+
+// ---------- File Collections (Bulk Share) ----------
+
+/**
+ * Creates a shareable collection from an array of file records.
+ * Generates 10-year signed URLs for each file and stores them in the collection.
+ */
+export async function createFileCollection(files, label = 'Shared Files') {
+  const fileEntries = [];
+  for (const file of files) {
+    const { data: urlData, error: urlError } = await supabase.storage
+      .from('student-files')
+      .createSignedUrl(file.storage_path, 315360000); // 10 years
+    if (!urlError && urlData) {
+      fileEntries.push({
+        file_id:    file.id,
+        file_name:  file.file_name,
+        mime_type:  file.mime_type,
+        file_size:  file.file_size,
+        created_at: file.created_at,
+        signed_url: urlData.signedUrl,
+      });
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('file_collections')
+    .insert({ label, files: fileEntries })
+    .select()
+    .single();
+  if (error) throw new Error(`Could not create collection: ${error.message}`);
+  return data;
+}
+
+/**
+ * Looks up a file collection by token (public page).
+ */
+export async function getFileCollectionByToken(token) {
+  const { data, error } = await supabase
+    .from('file_collections')
+    .select('*')
+    .eq('token', token)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load collection: ${error.message}`);
+  return data;
+}
