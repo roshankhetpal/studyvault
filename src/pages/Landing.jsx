@@ -203,7 +203,7 @@ export default function Landing() {
       <footer className="bg-slate-900 py-6">
         <div className="mx-auto max-w-6xl border-t border-slate-700/60 px-4 pt-6 text-center sm:px-6">
           <p className="text-xs text-slate-400">
-            StudyVault - Cloud-Based Student File Management System &middot; Built with React &amp; Supabase
+            StudyVault - Cloud-Based Student File Management System
           </p>
         </div>
       </footer>
